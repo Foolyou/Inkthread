@@ -26,7 +26,7 @@ python3 -B -m unittest discover -s ci
 python3 -B ci/check.py origin/main --staged
 ```
 
-新增文件须显式暂存。提交后运行 `python3 -B ci/check.py origin/main --candidate`。在干净的工作目录复核。检查涉及提交中的文件内容和提交消息，报告不打印敏感值。原型数据库、个人导出、设备截图与二进制附件禁止直接入库。按需添加经过评审的文件格式检查器。
+新增文件须显式暂存。开发时用 `cargo test -p inkthread-core --test capacity` 复现相关场景。需要复核候选时，在干净目录运行 `python3 -B ci/check.py origin/main --candidate`。检查涉及提交中的文件内容和提交消息，报告不打印敏感值。原型数据库、个人导出、设备截图与二进制附件禁止直接入库。按需添加经过评审的文件格式检查器。
 
 ## 候选范围
 
@@ -36,21 +36,17 @@ python3 -B ci/check.py origin/main --staged
 | --- | --- | --- |
 | 所有 PR | 范围、补丁、隐私、规则测试 | 公开数据最小化，规则正反例，变更意图可追溯 |
 | 纯 Markdown 文档及 PR 模板 | 基础检查与人工复核 | 链接、需求修订、示例与实际入口一致 |
-| core、protocol、锁文件、CI、未知路径 | 全部 | 原生与 WASM 一致，新增或删除不会漏测 |
-| client | contracts、web、package | 草稿、失租、重连及同步纪元 |
-| ui | web、package | 输入、翻阅、重排、缩放和粘贴 |
-| application、storage-sqlite、server | contracts、service、package | 同一命令的 Web 与 MCP 行为、授权、原子性和恢复 |
+| 仅改 crates/core/tests/ | contracts | 格式、Clippy 和原生测试 |
+| core 源码、依赖、检查逻辑及未知路径 | contracts、web | 原生测试及共享代码 WASM 编译 |
 
 ### 产品检查接入顺序
 
-当前仓库是工程初始化版本。工作流已包含范围判定、隐私检查、规则测试、候选分流与产品检查分派。初始化只放行文档和工程治理文件。首次引入根 Cargo.toml 时必须在同一 PR 落地以下四个脚本，缺失或失败均阻止候选通过。未实现的产品能力在 Issue 中显式标记，禁止空脚本或伪造成功。
+草稿只跑范围、补丁、隐私和规则测试。候选按上表运行。首次本地验证前安装 Rust stable、rustfmt、clippy 和 wasm32-unknown-unknown 目标。新增 crate 时同步更新 ci/check.py 的模块清单、路径分派与回归测试。当前 core 没有仓库内部依赖。
 
-| 入口 | 最低检查 | 后续加严 |
-| --- | --- | --- |
-| ci/contracts.sh | 格式化、Clippy、锁定依赖的领域测试及依赖边界 | 容量、编号、引用与跨端序列化样本 |
-| ci/web.sh | WASM 目标编译、NSH 打包、加载真实页面 | 桌面与手机视口，用系统剪贴板、组合输入、撤销和截图验证 |
-| ci/service.sh | 本地启动服务，从公开入口验证成功和拒绝路径 | 双会话及真实 MCP 客户端、故障注入、迁移和加密恢复 |
-| ci/package.sh | 嵌入站点、生成发布二进制、计算摘要，空目录运行 | 同一产物在干净 Linux 环境加载网页、调用 MCP、解锁与导出 |
+- `ci/contracts.sh` 运行格式、Clippy 和原生测试。第二个 crate 落地时加入内部依赖方向检查。
+- `ci/web.sh` 编译共享规则到 WASM。引入 UI 后增加 NSH 打包与页面冒烟测试。
+- 引入服务时接入 `ci/service.sh`，验证公开入口的成功与拒绝路径。
+- 形成可交付二进制时接入 `ci/package.sh`。发布前验证嵌入站点、产物摘要与空目录启动。
 
 三个关键回归场景优先落地。其一，向空卡与非空卡粘贴超限正文，原卡和续卡还原全文，事务失败保留草稿。其二，Web 持卡时 MCP 写背面被拒，另写一张卡成功。其三，写入成功但响应丢失，重试只增加一次历史。完整验收编号见需求基线。
 

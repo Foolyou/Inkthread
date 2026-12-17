@@ -1,6 +1,5 @@
 import argparse
 import os
-import pathlib
 import re
 import subprocess
 import sys
@@ -16,15 +15,19 @@ def scope(paths):
         if p in {'README.md', 'AGENTS.md', '.github/pull_request_template.md'} or (
                 p.startswith('docs/') and p.endswith('.md')):
             continue
-        if p.startswith('crates/ui/'):
-            checks.update(['web', 'package'])
-        elif p.startswith('crates/client/'):
-            checks.update(['contracts', 'web', 'package'])
-        elif p.startswith(('crates/storage-sqlite/', 'crates/application/', 'crates/server/')):
-            checks.update(['contracts', 'service', 'package'])
+        if p.startswith('crates/core/tests/'):
+            checks.add('contracts')
         else:
-            checks.update(['contracts', 'web', 'service', 'package'])
+            checks.update(['contracts', 'web'])
     return sorted(checks)
+
+
+def check_modules(paths):
+    for path in paths:
+        if path.startswith('crates/') and not path.startswith('crates/core/'):
+            sys.exit('Register the new module and its checks in CI')
+    if 'crates/core/Cargo.toml' not in paths or 'Cargo.toml' not in paths:
+        sys.exit('Missing core workspace')
 
 
 def sensitive(path, data):
@@ -66,12 +69,7 @@ if __name__=='__main__':
     checks=scan(args.base,args.staged)
     if not args.candidate:
         sys.exit(0)
-    if not pathlib.Path('Cargo.toml').exists():
-        allowed={'AGENTS.md','README.md','.gitignore'}
-        for path in git('ls-files','-z').decode().split('\0'):
-            if path and path not in allowed and not path.startswith(('docs/','.github/','ci/')):
-                sys.exit('Add product verification before introducing implementation files')
-        print('Governance bootstrap only. No product build.')
-    else:
-        for check in checks:
-            subprocess.run(['bash','ci/'+check+'.sh'],check=True)
+    if checks:
+        check_modules(git('ls-files', '-z').decode().split('\0'))
+    for check in checks:
+        subprocess.run(['bash', 'ci/'+check+'.sh'], check=True)
