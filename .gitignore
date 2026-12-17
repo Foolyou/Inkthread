@@ -1,0 +1,15 @@
+/target/
+**/.nsh/
+**/target/
+__pycache__/
+.env
+.env.*
+/data/
+/artifacts/
+*.db
+*.sqlite*
+*.workspace*
+*.pem
+*.key
+*.log
+.DS_Store

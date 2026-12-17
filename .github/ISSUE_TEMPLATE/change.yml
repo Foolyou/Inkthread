@@ -1,0 +1,29 @@
+name: 需求、缺陷或工程变更
+description: 使用虚构样本，明确当前行为和验收条件
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 类型
+      options: [需求, 缺陷, 改进, 工程变更]
+    validations:
+      required: true
+  - type: textarea
+    id: baseline
+    attributes:
+      label: 依据与现状
+      description: 需求修订、代码版本、最小复现与差异
+    validations:
+      required: true
+  - type: textarea
+    id: outcomes
+    attributes:
+      label: 期望与验收
+      description: 列出适用的 A01–A16、成功条件和拒绝路径
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: 取舍与结论
+      description: 方案、受影响边界、迁移与回退、延后原因
