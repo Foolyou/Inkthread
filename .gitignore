@@ -13,3 +13,6 @@ __pycache__/
 *.key
 *.log
 .DS_Store
+/backups/
+/inkthread.json
+/crates/ui/web/inkthread_ui*

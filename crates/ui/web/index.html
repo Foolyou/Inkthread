@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>伏线 · Inkthread</title>
+  <link rel="stylesheet" href="/style.css" />
+  <body>
+    <div id="app"></div>
+    <form id="login">
+      <div class="mark">伏 线</div>
+      <small>INKTHREAD</small>
+      <input
+        name="workspace"
+        placeholder="空间名称"
+        required
+        autocomplete="username"
+      />
+      <input
+        name="password"
+        placeholder="空间口令"
+        type="password"
+        required
+        autocomplete="current-password"
+      />
+      <details>
+        <summary>新建或恢复空间</summary>
+        <input
+          name="setup"
+          type="password"
+          placeholder="服务器 setup.key"
+          autocomplete="off"
+        />
+        <input name="restore" placeholder="备份编号（新建时留空）" />
+        <label><input name="encrypt" type="checkbox" checked /> 加密存储</label>
+        <p>口令至少 10 位。请妥善保存口令并验证备份，遗失后将无法解密。</p>
+      </details>
+      <button id="enter" disabled>载入中…</button>
+    </form>
+    <dialog></dialog>
+    <output></output>
+    <div id="tools" hidden></div>
+    <script type="module" src="/browser.js"></script>
+  </body>
+</html>

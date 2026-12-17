@@ -1,0 +1,10 @@
+[package]
+name="inkthread-client"
+version="0.1.0"
+edition.workspace=true
+publish=false
+
+[dependencies]
+serde_json.workspace=true
+inkthread-protocol.workspace=true
+inkthread-core.workspace=true
