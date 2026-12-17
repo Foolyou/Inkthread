@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -15,19 +16,50 @@ def scope(paths):
         if p in {'README.md', 'AGENTS.md', '.github/pull_request_template.md'} or (
                 p.startswith('docs/') and p.endswith('.md')):
             continue
-        if p.startswith('crates/core/tests/'):
+        if p.startswith(('crates/core/tests/', 'crates/client/tests/')):
             checks.add('contracts')
+        elif p.startswith(('crates/ui/web/', 'crates/ui/', 'tests/browser')):
+            checks.add('web')
+        elif p.startswith('crates/client/'):
+            checks.update(['contracts','web'])
+        elif p.startswith(('crates/server/', 'crates/application/', 'crates/storage-sqlite/', 'tests/service', 'tests/mcp')):
+            checks.add('service')
         else:
-            checks.update(['contracts', 'web'])
+            checks.update(['contracts','web','service'])
     return sorted(checks)
 
 
+ALLOWED = {
+    'core': set(), 'protocol': {'core'},
+    'application': {'core', 'protocol'},
+    'storage-sqlite': {'application', 'protocol', 'core'},
+    'server': {'core','protocol','application','storage-sqlite'},
+    'client': {'core','protocol'}, 'ui': {'client','protocol','core'}
+}
+
+
 def check_modules(paths):
+    required = {'Cargo.toml'} | {'crates/'+k+'/Cargo.toml' for k in ALLOWED}
+    if not required.issubset(paths):
+        sys.exit('Missing module')
     for path in paths:
-        if path.startswith('crates/') and not path.startswith('crates/core/'):
+        if path.startswith('crates/') and path.split('/')[1] not in ALLOWED:
             sys.exit('Register the new module and its checks in CI')
-    if 'crates/core/Cargo.toml' not in paths or 'Cargo.toml' not in paths:
-        sys.exit('Missing core workspace')
+
+
+def boundaries(packages):
+    for package in packages:
+        module = package['name'].removeprefix('inkthread-')
+        for dep in package['dependencies']:
+            name = dep['name']
+            if name.startswith('inkthread-') and name.removeprefix('inkthread-') not in ALLOWED[module]:
+                sys.exit('Invalid internal dependency')
+            if name.startswith('nsh-') and module != 'ui':
+                sys.exit('NSH belongs in ui')
+            if module in ('client','core','protocol','application') and name in {
+                'web-sys','js-sys','wasm-bindgen','axum','rmcp','rusqlite','reqwest','tokio'
+            }:
+                sys.exit('Platform dependency outside adapter')
 
 
 def sensitive(path, data):
@@ -71,5 +103,8 @@ if __name__=='__main__':
         sys.exit(0)
     if checks:
         check_modules(git('ls-files', '-z').decode().split('\0'))
+        meta = subprocess.check_output(['cargo','metadata','--no-deps','--locked','--format-version','1'])
+        boundaries(json.loads(meta)['packages'])
+        subprocess.run(['cargo','fmt','--all','--','--check'],check=True)
     for check in checks:
         subprocess.run(['bash', 'ci/'+check+'.sh'], check=True)

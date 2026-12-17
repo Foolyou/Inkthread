@@ -1,0 +1,12 @@
+[package]
+name="inkthread-storage-sqlite"
+version="0.1.0"
+edition.workspace=true
+publish=false
+
+[dependencies]
+serde.workspace=true
+serde_json.workspace=true
+inkthread-application.workspace=true
+rusqlite={version="0.37",features=["bundled-sqlcipher-vendored-openssl","backup"]}
+inkthread-protocol.workspace=true

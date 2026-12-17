@@ -1,0 +1,13 @@
+[package]
+name="inkthread-application"
+version="0.1.0"
+edition.workspace=true
+publish=false
+
+[dependencies]
+serde_json.workspace=true
+inkthread-protocol.workspace=true
+inkthread-core.workspace=true
+uuid.workspace=true
+sha2.workspace=true
+base64.workspace=true

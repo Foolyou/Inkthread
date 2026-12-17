@@ -36,17 +36,13 @@ python3 -B ci/check.py origin/main --staged
 | --- | --- | --- |
 | 所有 PR | 范围、补丁、隐私、规则测试 | 公开数据最小化，规则正反例，变更意图可追溯 |
 | 纯 Markdown 文档及 PR 模板 | 基础检查与人工复核 | 链接、需求修订、示例与实际入口一致 |
-| 仅改 crates/core/tests/ | contracts | 格式、Clippy 和原生测试 |
-| core 源码、依赖、检查逻辑及未知路径 | contracts、web | 原生测试及共享代码 WASM 编译 |
+| core 或 client 测试目录 | contracts | 共享模块的 Clippy 和原生测试 |
+| client | contracts、web | 客户端状态及 WASM 兼容 |
+| ui、网页和浏览器测试 | web | JS 语法、WASM 编译 |
+| application、server、storage-sqlite 及服务测试 | service | 服务测试、启动、Web 与 MCP、加密备份恢复 |
+| core、protocol、依赖、CI 及未知路径 | contracts、service、web | 合并所有受影响检查 |
 
-### 产品检查接入顺序
-
-草稿只跑范围、补丁、隐私和规则测试。候选按上表运行。首次本地验证前安装 Rust stable、rustfmt、clippy 和 wasm32-unknown-unknown 目标。新增 crate 时同步更新 ci/check.py 的模块清单、路径分派与回归测试。当前 core 没有仓库内部依赖。
-
-- `ci/contracts.sh` 运行格式、Clippy 和原生测试。第二个 crate 落地时加入内部依赖方向检查。
-- `ci/web.sh` 编译共享规则到 WASM。引入 UI 后增加 NSH 打包与页面冒烟测试。
-- 引入服务时接入 `ci/service.sh`，验证公开入口的成功与拒绝路径。
-- 形成可交付二进制时接入 `ci/package.sh`。发布前验证嵌入站点、产物摘要与空目录启动。
+草稿只跑基础检查。候选自动核对 Cargo 模块依赖和格式。打包验收在交付时执行一次。安装 README 中的构建工具、Python 的 playwright 与 mcp 包和 Chromium，执行 `bash ci/package.sh`。可用 CHROMIUM 环境变量指定浏览器。测试使用空目录、随机端口与合成数据。
 
 三个关键回归场景优先落地。其一，向空卡与非空卡粘贴超限正文，原卡和续卡还原全文，事务失败保留草稿。其二，Web 持卡时 MCP 写背面被拒，另写一张卡成功。其三，写入成功但响应丢失，重试只增加一次历史。完整验收编号见需求基线。
 

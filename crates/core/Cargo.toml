@@ -7,3 +7,4 @@ publish = false
 
 [dependencies]
 unicode-segmentation = "1.14.0"
+regex="1"
