@@ -42,7 +42,7 @@ python3 -B ci/check.py origin/main --staged
 | application、server、storage-sqlite 及服务测试 | service | 服务测试、启动、Web 与 MCP、加密备份恢复 |
 | core、protocol、依赖、CI 及未知路径 | contracts、service、web | 合并所有受影响检查 |
 
-草稿只跑基础检查。候选自动核对 Cargo 模块依赖和格式。打包验收在交付时执行一次。安装 README 中的构建工具、Python 的 playwright 与 mcp 包和 Chromium，执行 `bash ci/package.sh`。可用 CHROMIUM 环境变量指定浏览器。测试使用空目录、随机端口与合成数据。
+草稿只跑基础检查。候选自动核对 Cargo 模块依赖和格式。打包验收在交付时执行一次。安装 README 中的构建工具，用 `python3 -m pip install -r tests/requirements.txt` 安装测试依赖并准备 Chromium，执行 `bash ci/package.sh`。可用 CHROMIUM 环境变量指定浏览器。测试使用空目录、随机端口与合成数据。
 
 三个关键回归场景优先落地。其一，向空卡与非空卡粘贴超限正文，原卡和续卡还原全文，事务失败保留草稿。其二，Web 持卡时 MCP 写背面被拒，另写一张卡成功。其三，写入成功但响应丢失，重试只增加一次历史。完整验收编号见需求基线。
 

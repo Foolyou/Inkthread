@@ -1,3 +1,4 @@
+mod continuation;
 mod dispatch;
 use inkthread_core::document::natural;
 use inkthread_protocol::*;

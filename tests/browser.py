@@ -68,6 +68,32 @@ try:
             assert not errors,errors
             t.close()
             print('mobile' if mobile else 'desktop','clipboard, continuation, Markdown, reload passed')
+        # Race an additional input against an intentionally delayed save response.
+        t=b.new_page()
+        t.goto(url)
+        t.fill('[name=workspace]','race')
+        t.fill('[name=password]',password)
+        t.click('summary')
+        t.fill('[name=setup]',(root/'data/setup.key').read_text())
+        t.click('#enter')
+        t.click('main .body')
+        t.evaluate("""() => {
+            const send = window.fetch;
+            window.fetch = async (...args) => {
+              const result = await send(...args);
+              if (args[0]==='/api' && JSON.parse(args[1].body).type==='card_update')
+                await new Promise(done=>setTimeout(done,400));
+              return result;
+            };
+        }""")
+        with t.expect_request(lambda r:r.url.endswith('/api') and r.post_data_json.get('type')=='card_update'):
+            t.keyboard.insert_text('字'*302)
+        with t.expect_response(lambda r:r.url.endswith('/api') and r.request.post_data_json.get('front')=='字字追写' and r.status==200):
+            t.keyboard.insert_text('追写')
+        t.reload()
+        expect(t.locator('main article')).to_have_count(2)
+        assert sorted(t.locator('main .body').all_inner_texts())==sorted(['字'*300,'字字追写'])
+        print('delayed save and subsequent input passed')
         b.close()
 finally:
     proc.terminate()

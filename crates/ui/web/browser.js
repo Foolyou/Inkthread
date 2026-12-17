@@ -26,6 +26,7 @@ const btn = (a, t, k = "", cls = "") =>
   esc(t) +
   "</button>";
 const txt = {
+  SPLIT_CHANGED: "续卡后原文有改动，请对照保存草稿",
   SESSION_CHANGED: "其他标签页切换了登录空间，请保留草稿后重新登录",
   LEASE_BUSY: "另一位写作者正在编辑",
   LEASE_LOST: "编辑权已过期",
@@ -40,6 +41,7 @@ const txt = {
   INVALID_REFERENCE: "引用的卡片不存在",
   INVALID_IMPORT: "旧数据格式有误",
 };
+let splitConflict = false;
 let rememberDevice = false,
   historyOffset = 0,
   scrollTrail = [],
@@ -239,7 +241,7 @@ function conflict(error) {
       "</pre><small>远端</small><pre>" +
       esc(current?.front + "\n" + current?.back) +
       "</pre>" +
-      btn("retry", "重试") +
+      (splitConflict ? "" : btn("retry", "重试")) +
       btn("duplicate", "另存为新卡", "", "primary") +
       btn("discard", "放弃草稿"),
   );
@@ -267,6 +269,10 @@ async function begin(el) {
 async function save(exit) {
   clearTimeout(timer);
   if (!editing || composing) return;
+  if (splitConflict) {
+    conflict("SPLIT_CHANGED");
+    throw Error("SPLIT_CHANGED");
+  }
   try {
     if (!lease && act("dirty") === "true") await acquire();
     while (act("dirty") === "true") {
@@ -279,18 +285,61 @@ async function save(exit) {
         act("ack", { error: e.message });
         throw e;
       }
+      // A lost snapshot fetch must replay the original operation, including its receipt.
+      try {
+        await sync();
+      } catch (e) {
+        act("ack", { error: "NETWORK" });
+        throw e;
+      }
       act("ack", r);
-      await sync();
       pending = true;
       note("已保存");
-      if (r.continuations.length && act("dirty") === "false") {
-        const id = r.continuations.at(-1),
-          field = active?.dataset.field;
-        await release();
+      if (r.continuations.length) {
+        // Keep the active DOM until the last IME transaction has settled.
+        if (composing)
+          await new Promise((resolve) =>
+            app.addEventListener("compositionend", resolve, { once: true }),
+          );
+        const id = r.continuations.at(-1);
+        const patch = JSON.parse(act("continuation", { sent: q, id }));
+        if (patch?.error) {
+          splitConflict = true;
+          throw Error("SPLIT_CHANGED");
+        }
+        const field = patch?.field || active?.dataset.field || "front";
+        const old = { id: editing, lease };
+        lease = "";
+        editing = "";
+        active = null;
+        tools.hidden = true;
+        act("end");
         if (s.rail) act("jump", { id });
         else center(id);
+        if (field === "back" && !JSON.parse(act("session")).backs.includes(id))
+          act("back", { id });
         draw();
+        if (patch) {
+          const root = $(s.rail ? "#reader" : "main");
+          const el = root.querySelector(
+            'article[data-id="' +
+              CSS.escape(id) +
+              '"] [data-field="' +
+              field +
+              '"]',
+          );
+          if (el) el.textContent = patch.value;
+          editing = id;
+          act("begin", { id });
+          act("input", patch);
+          active = el;
+        }
         if (!exit) focusCard(id, field);
+        await api("lease_release", old).catch(() => {});
+        if (patch) {
+          await acquire();
+          continue;
+        }
         return;
       }
     }
@@ -302,6 +351,7 @@ async function save(exit) {
   }
 }
 async function release() {
+  splitConflict = false;
   if (lease) await api("lease_release", { id: editing, lease }).catch(() => {});
   editing = "";
   active = null;
@@ -353,13 +403,16 @@ app.addEventListener("focusout", (e) => {
 app.addEventListener("compositionstart", () => (composing = true));
 app.addEventListener("compositionend", (e) => {
   composing = false;
-  chain(() => input(e.target));
+  if (e.target.closest("article")?.dataset.id === editing) input(e.target);
+  else chain(() => input(e.target));
 });
 app.oninput = (e) => {
   const el = e.target;
   if (!el.dataset.field) return;
+  const immediate = el.closest("article")?.dataset.id === editing;
+  if (immediate) input(el);
   chain(() => {
-    input(el);
+    if (!immediate && el.closest("article")?.dataset.id === editing) input(el);
     if (!composing && e.data === "[" && el.isContentEditable) {
       const sel = getSelection(),
         n = sel.anchorNode,
